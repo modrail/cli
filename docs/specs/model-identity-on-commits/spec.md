@@ -21,8 +21,8 @@ Human authors MUST remain exact policy entries.
 
 #### Scenario: Models share a GitHub noreply address
 
-- **WHEN** the trusted policy lists two model identities with the same GitHub noreply address
-- **THEN** either model can author a commit and credit the other
+- **WHEN** the trusted policy lists several model identities with the same GitHub noreply address
+- **THEN** each listed model can author a commit and credit the others
 - **AND** the check rejects an unlisted identity that uses that address
 
 #### Scenario: Future version uses an existing harness

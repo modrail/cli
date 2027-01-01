@@ -439,14 +439,14 @@ class RepositoryPolicyTests(unittest.TestCase):
         address = "354270077+abominable-intelligence@users.noreply.github.com"
         astra = f"GPT 6.3 Astra (gpt-6.3-astra) <{address}>"
         fable = f"Claude Fable 5.2 (claude-fable-5-2) <{address}>"
-        for author in (astra, fable):
+        opus = f"Claude Opus 5.6 (claude-opus-5-6) <{address}>"
+        authors = (astra, fable, opus)
+        for author in authors:
             with self.subTest(author=author):
                 identity.validate_identity(self.policy, author)
                 identity.validate_identity(self.policy, author, trailer=True)
-        self.assertNotEqual(
-            identity.identity_key(self.policy, astra),
-            identity.identity_key(self.policy, fable),
-        )
+        keys = {identity.identity_key(self.policy, author) for author in authors}
+        self.assertEqual(len(keys), len(authors))
         for invalid in (
             astra.replace(address, "other@users.noreply.github.com"),
             astra.replace("gpt-6.3-astra", "unlisted-model"),
