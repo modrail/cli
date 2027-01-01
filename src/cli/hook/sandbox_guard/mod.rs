@@ -39,7 +39,7 @@ use shell::{Command, Joiner, Word};
 /// The command patterns the sandbox lets run outside it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Exemptions {
-    patterns: Vec<Vec<String>>,
+    patterns: Vec<String>,
 }
 
 impl Exemptions {
@@ -54,9 +54,9 @@ impl Exemptions {
                     let p = p
                         .strip_suffix(":*")
                         .map_or_else(|| p.to_string(), |s| format!("{s} *"));
-                    p.split_whitespace().map(str::to_string).collect()
+                    p.split_whitespace().collect::<Vec<_>>().join(" ")
                 })
-                .filter(|p: &Vec<String>| !p.is_empty())
+                .filter(|p| !p.is_empty())
                 .collect(),
         }
     }
@@ -66,31 +66,16 @@ impl Exemptions {
     }
 
     fn matches(&self, words: &[&str]) -> bool {
-        self.patterns.iter().any(|p| pattern_matches(p, words))
+        let command = words.join(" ");
+        self.patterns.iter().any(|p| pattern_matches(p, &command))
     }
 }
 
-fn pattern_matches(pattern: &[String], words: &[&str]) -> bool {
-    let (fixed, open) = match pattern.split_last() {
-        Some((last, rest)) if last == "*" => (rest, true),
-        _ => (pattern, false),
-    };
-    if words.len() < fixed.len() {
-        return false;
-    }
-    for (index, part) in fixed.iter().enumerate() {
-        if part.contains('*') {
-            if !glob(part, words[index]) {
-                return false;
-            }
-            if index + 1 == fixed.len() {
-                return true;
-            }
-        } else if part != words[index] {
-            return false;
-        }
-    }
-    open || words.len() == fixed.len()
+fn pattern_matches(pattern: &str, command: &str) -> bool {
+    glob(pattern, command)
+        || pattern
+            .strip_suffix(" *")
+            .is_some_and(|bare| !bare.contains('*') && bare == command)
 }
 
 /// `*` matches any text, every other character itself.
@@ -247,11 +232,12 @@ pub(crate) fn judge(
 /// before it, no file redirection, and no substitution of any kind, even
 /// one that runs an exempt tool (measured 2026-10-22).
 fn clean(command: &Command, exemptions: &Exemptions) -> bool {
+    let as_written: Vec<&str> = command.words.iter().map(|word| word.raw.as_str()).collect();
     command.assignments.is_empty()
         && !command.grouped
         && command.redirects.iter().all(shell::Redirect::joins_streams)
         && command.substitutions.is_empty()
-        && exemptions.matches(&command.values())
+        && exemptions.matches(&as_written)
 }
 
 /// Words that run the command after them.

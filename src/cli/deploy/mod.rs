@@ -80,13 +80,7 @@ pub fn execute(
         .to_string_lossy()
         .into_owned();
 
-    // Consumer mode (.rune present): the consumer dir IS the target the user wants
-    // provider trees written into, so an omitted --target defaults to --source.
-    let effective_target: Option<&str> = match target {
-        Some(dir) => Some(dir),
-        None if is_consumer => Some(path),
-        None => None,
-    };
+    let effective_target = effective_target(path, target);
 
     // The consumer's ontology source is resolved before any provider tree is
     // written, so a key that names no usable source fails the whole install.
@@ -315,6 +309,20 @@ pub fn execute(
     }
 
     Ok(result)
+}
+
+fn effective_target<'a>(path: &'a str, target: Option<&'a str>) -> Option<&'a str> {
+    // Consumer mode (.rune present): the consumer dir IS the target the user wants
+    // provider trees written into, so an omitted --target defaults to --source.
+    match target {
+        Some(dir) => Some(dir),
+        None if crate::cli::dotrune::exists(Path::new(path)) => Some(path),
+        None => None,
+    }
+}
+
+pub(crate) fn writes_to_home(path: &str, target: Option<&str>) -> bool {
+    is_home_target(effective_target(path, target).unwrap_or("."))
 }
 
 /// Whether an install target is the user's home tree (`~` or an absolute path

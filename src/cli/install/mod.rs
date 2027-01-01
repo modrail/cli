@@ -82,7 +82,17 @@ pub fn execute(
     // config asks for are not in place.
     // Every registered harness is attempted; one whose folder does not
     // exist is skipped and reported, its table neither read nor created.
-    if fire_events && !dry_run {
+    let in_proof =
+        rune::folders::home_dir().is_some_and(|home| crate::cli::hook::live_home_in_proof(&home));
+    if fire_events && !dry_run && !in_proof && !deploy::writes_to_home(path, target) {
+        result.hooks = Some(rune::result::HookSummary {
+            skipped: Some(
+                "this install does not write to the home folder, so the hook tables there stay as they are; `rune hook install` updates them"
+                    .to_string(),
+            ),
+            ..rune::result::HookSummary::default()
+        });
+    } else if fire_events && !dry_run {
         match crate::cli::hook::install_report(
             false,
             false,

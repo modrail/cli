@@ -578,6 +578,34 @@ fn patterns_match_words_and_globs() {
     assert!(!list.matches(&["ls", "-l"]));
 }
 
+#[test]
+fn a_quoted_word_that_no_pattern_matches_as_written_may_leave_the_sandbox() {
+    let list = Exemptions::new(["rune install *--target .", "rune install *--target*~\""]);
+    for line in [
+        "rune install --target \".\"",
+        "rune install --source deck --target '.'",
+    ] {
+        for disable in [false, true] {
+            let result = judge(line, disable, &list, None);
+            assert_eq!(result.effect, Effect::Pass, "{line}, disable {disable}");
+        }
+    }
+    for line in ["rune install --target .", "rune install --target \"~\""] {
+        let result = judge(line, true, &list, None);
+        assert_eq!(result.effect, Effect::Deny, "{line}");
+    }
+}
+
+#[test]
+fn a_star_in_the_middle_of_a_pattern_spans_words() {
+    let list = Exemptions::new(["rune install *--target ~", "rune install *--target ~ *"]);
+    assert!(list.matches(&["rune", "install", "--target", "~"]));
+    assert!(list.matches(&["rune", "install", "--source", "deck", "--target", "~"]));
+    assert!(list.matches(&["rune", "install", "--target", "~", "--force"]));
+    assert!(!list.matches(&["rune", "install", "--target", "~/project"]));
+    assert!(!list.matches(&["rune", "install"]));
+}
+
 fn write(dir: &std::path::Path, name: &str, value: &Value) -> PathBuf {
     let path = dir.join(name);
     std::fs::write(&path, value.to_string()).unwrap();

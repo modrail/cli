@@ -499,13 +499,20 @@ fn an_old_registration_answers_from_its_generation_after_a_reinstall() {
     assert_eq!(every, generations(&scene.state()));
 }
 
-/// `rune install --json` of a one-rule module into a scratch target.
 fn install_module(scene: &Scene) -> std::process::Output {
     install_module_with(scene, &[])
 }
 
 /// `install_module` with more variables for rune.
 fn install_module_with(scene: &Scene, env: &[(&str, PathBuf)]) -> std::process::Output {
+    install_module_into(scene, &scene.home(), env)
+}
+
+fn install_module_into(
+    scene: &Scene,
+    target: &Path,
+    env: &[(&str, PathBuf)],
+) -> std::process::Output {
     let source = scene.path("module");
     std::fs::create_dir_all(source.join("rules")).unwrap();
     std::fs::write(
@@ -515,8 +522,7 @@ fn install_module_with(scene: &Scene, env: &[(&str, PathBuf)]) -> std::process::
     .unwrap();
     std::fs::write(source.join("defaults.yaml"), "").unwrap();
     std::fs::write(source.join("rules/Fixture.md"), "a rule\n").unwrap();
-    let target = scene.path("target");
-    std::fs::create_dir_all(&target).unwrap();
+    std::fs::create_dir_all(target).unwrap();
     let mut command = scene.rune();
     command.envs(env.iter().map(|(name, value)| (*name, value)));
     command
@@ -526,6 +532,8 @@ fn install_module_with(scene: &Scene, env: &[(&str, PathBuf)]) -> std::process::
             source.to_str().unwrap(),
             "--target",
             target.to_str().unwrap(),
+            "--provider",
+            "claude",
             "--json",
         ])
         .output()
@@ -546,16 +554,19 @@ fn rune_install_in_a_proof_scene_with_the_runner_s_home_reports_the_hooks_skippe
     std::fs::create_dir_all(scene.home().join(".claude")).unwrap();
     scene.config(DCG_GUARD);
     let marker = scene_marker(&scene, std::process::id(), &scene.home());
-    let output = install_module_with(&scene, &[("RUNE_PROOF_SCENE", marker)]);
-    assert!(output.status.success(), "{output:?}");
-    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert!(
-        document["hooks"]["skipped"]
-            .as_str()
-            .is_some_and(|why| why.contains("a proof scene runs with the runner's HOME")),
-        "{document}"
-    );
-    assert!(!claude_settings(&scene).exists(), "no table was written");
+    for target in [scene.home(), scene.path("target")] {
+        let env = [("RUNE_PROOF_SCENE", marker.clone())];
+        let output = install_module_into(&scene, &target, &env);
+        assert!(output.status.success(), "{output:?}");
+        let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert!(
+            document["hooks"]["skipped"]
+                .as_str()
+                .is_some_and(|why| why.contains("a proof scene runs with the runner's HOME")),
+            "{document}"
+        );
+        assert!(!claude_settings(&scene).exists(), "no table was written");
+    }
 }
 
 #[test]
@@ -611,6 +622,33 @@ fn a_failed_hook_install_fails_rune_install() {
                 .as_str()
                 .is_some_and(|l| l.contains("hook tables not written")))),
         "{document}"
+    );
+}
+
+#[test]
+fn rune_install_outside_the_home_folder_leaves_its_hook_tables_alone() {
+    let scene = Scene::new();
+    std::fs::create_dir_all(scene.home().join(".claude")).unwrap();
+    std::fs::create_dir_all(scene.home().join(".codex")).unwrap();
+    std::fs::write(scene.home().join(".codex/hooks.json"), "{ not json").unwrap();
+    scene.config(DCG_GUARD);
+    let target = scene.path("target");
+    let output = install_module_into(&scene, &target, &[]);
+    assert!(output.status.success(), "{output:?}");
+    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(
+        document["hooks"]["skipped"]
+            .as_str()
+            .is_some_and(|why| why.contains("does not write to the home folder")),
+        "{document}"
+    );
+    assert!(target.join(".claude/rules/Fixture.md").exists());
+    assert_eq!(
+        std::fs::read_dir(scene.home().join(".claude"))
+            .unwrap()
+            .count(),
+        0,
+        "no table and no lock file"
     );
 }
 
