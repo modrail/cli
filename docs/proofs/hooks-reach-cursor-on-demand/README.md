@@ -273,7 +273,7 @@ $ sh -c 'cp -R "$RUNE_PROOF_ROOT/tests/fixtures/hooks/cursor" home && cp -R "$RU
 $ jq -c '.hooks | map_values([.[] | select(.command | contains("rune hook run"))] | length)' home/.cursor/hooks.json
 {"beforeShellExecution":0,"postToolUse":0,"preToolUse":0,"stop":0}
 $# the deck install remembers no removal: Cursor's folder exists, so its entries come back
-$ sh -c 'HOME="$PWD/home" RUNE_STATE_DIR=state rune install --source module --target target --json 2>/dev/null | jq -c "{cursor: [.hooks.written[] | select(startswith(\"cursor\"))], errors: (.errors // [] | length)}"'
+$ sh -c 'HOME="$PWD/home" RUNE_STATE_DIR=state rune install --source module --target home --json 2>/dev/null | jq -c "{cursor: [.hooks.written[] | select(startswith(\"cursor\"))], errors: (.errors // [] | length)}"'
 {"cursor":["cursor:postToolUse","cursor:preToolUse","cursor:stop","cursor:beforeSubmitPrompt","cursor:preCompact","cursor:sessionEnd"],"errors":0}
 $ jq -c '.hooks | map_values([.[] | select(.command | contains("rune hook run"))] | length)' home/.cursor/hooks.json
 {"beforeShellExecution":0,"postToolUse":1,"preToolUse":1,"stop":1,"beforeSubmitPrompt":1,"preCompact":1,"sessionEnd":1}

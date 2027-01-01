@@ -29,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - Sync the ceremony files to skeleton `51a2798e`: no `owner-seal` check, no signature check on a direct push to `main`, and `review/correctness` on the merge-queue commit.
 - Embed the skeleton at `51a2798e` in `rune init`. A new project gets no `owner-seal` workflow and no seal scripts.
 - **Breaking:** Print the help for `rune sign` alone. It wrote a signed seal commit and pushed it.
+- Leave the hook tables in the home folder alone when `rune install` writes to another folder, and report the hook step as skipped. Run `rune hook install` to update them.
 
 ### Removed
 

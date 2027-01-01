@@ -197,6 +197,8 @@ scenes:
   kind: check
 - scenario: install-respects-owner-tables#one-install-prints-one-result/hook-step-fails
   kind: check
+- scenario: install-respects-owner-tables#an-install-outside-the-home-folder-leaves-its-hook-tables-alone/install-into-another-folder
+  kind: unproven
 - scenario: install-respects-owner-tables#a-proof-scene-installs-no-hook-into-the-live-home/scene-installs-with-the-runner-s-home
   kind: check
 - scenario: install-respects-owner-tables#a-proof-scene-installs-no-hook-into-the-live-home/deck-install-in-a-scene-with-the-runner-s-home
@@ -2524,7 +2526,7 @@ drift: [..]home/.codex/hooks.json: the rune entry for PreToolUse would move when
 ```console
 $ sh -c 'cp -R "$RUNE_PROOF_ROOT/tests/fixtures/hooks/install-module" module && mkdir -p home/.claude target && cp -R "$RUNE_PROOF_ROOT/tests/fixtures/hooks/home/.config" home/.config'
 $# stdout is one JSON document, and its hooks report lists the events written
-$ sh -c 'HOME="$PWD/home" RUNE_STATE_DIR=state rune install --source module --target target --json 2>/dev/null | jq -c "[(.hooks.written | index(\"claude:PreToolUse\") != null), (.errors // [] | length)]"'
+$ sh -c 'HOME="$PWD/home" RUNE_STATE_DIR=state rune install --source module --target home --json 2>/dev/null | jq -c "[(.hooks.written | index(\"claude:PreToolUse\") != null), (.errors // [] | length)]"'
 [true,0]
 ```
 
@@ -2532,9 +2534,23 @@ $ sh -c 'HOME="$PWD/home" RUNE_STATE_DIR=state rune install --source module --ta
 
 ```console
 $ sh -c 'cp -R "$RUNE_PROOF_ROOT/tests/fixtures/hooks/install-module" module && mkdir -p home/.codex target && printf "{ not json" > home/.codex/hooks.json && cp -R "$RUNE_PROOF_ROOT/tests/fixtures/hooks/home/.config" home/.config'
-$ sh -c 'HOME="$PWD/home" RUNE_STATE_DIR=state rune install --source module --target target --json > out.json 2>/dev/null; echo "exit $?"; jq -r ".errors[]" out.json'
+$ sh -c 'HOME="$PWD/home" RUNE_STATE_DIR=state rune install --source module --target home --json > out.json 2>/dev/null; echo "exit $?"; jq -r ".errors[]" out.json'
 exit 1
 hook tables not written: [..]home/.codex/hooks.json is not JSON: [..]
+```
+
+## install-respects-owner-tables#an-install-outside-the-home-folder-leaves-its-hook-tables-alone/install-into-another-folder
+
+```console
+$ sh -c 'cp -R "$RUNE_PROOF_ROOT/tests/fixtures/hooks/install-module" module && mkdir -p home/.codex target && printf "{ not json" > home/.codex/hooks.json && cp -R "$RUNE_PROOF_ROOT/tests/fixtures/hooks/home/.config" home/.config'
+$# the broken table would fail the hook step, so success shows that nothing read it
+$ sh -c 'HOME="$PWD/home" RUNE_STATE_DIR=state rune install --source module --target target --json > out.json 2>/dev/null; echo "exit $?"; jq -r ".hooks.skipped" out.json'
+exit 0
+this install does not write to the home folder, so the hook tables there stay as they are; `rune hook install` updates them
+$ sh -c 'test -f target/.claude/rules/Fixture.md && echo the deck deployed'
+the deck deployed
+$ ls -A home/.codex
+hooks.json
 ```
 
 ## install-respects-owner-tables#a-proof-scene-installs-no-hook-into-the-live-home/scene-installs-with-the-runner-s-home

@@ -12,7 +12,7 @@ Install MUST read every harness table and find every conflict before it writes a
 
 #### Scenario: Unreadable Codex table
 
-- **WHEN** the Codex `hooks.json` is not JSON and `rune install` runs
+- **WHEN** the Codex `hooks.json` is not JSON and `rune install` runs into the home folder
 - **THEN** the install exits non-zero and names the file, the Claude table and the manifest are unchanged, and no plan generation is written
 
 #### Scenario: Replace fails after a read-only file was replaced
@@ -31,7 +31,7 @@ When a table is a symbolic link, install MUST write the file the link points to 
 
 #### Scenario: Settings kept in a dotfiles directory
 
-- **WHEN** `~/.claude/settings.json` links to a mode 0600 file in a dotfiles directory and `rune install` runs
+- **WHEN** `~/.claude/settings.json` links to a mode 0600 file in a dotfiles directory and `rune install` runs into the home folder
 - **THEN** the link remains, the linked file holds the rune entries with mode 0600, and its top-level keys keep their order
 
 ### Requirement: Any Rune Dispatcher Entry Is Rune's
@@ -40,7 +40,7 @@ Install MUST count an entry as rune's when its command runs a binary named `rune
 
 #### Scenario: Install from a second build path
 
-- **WHEN** rune was installed from one build path and `rune install` runs from another
+- **WHEN** rune was installed from one build path and `rune install` into the home folder runs from another
 - **THEN** each subscribed event holds one rune entry, and it names the second path
 
 ### Requirement: Install Removes Only Rune's Command
@@ -112,13 +112,22 @@ On Codex, install MUST keep every entry a rune entry replaces until Codex trusts
 
 #### Scenario: Install with hooks as JSON
 
-- **WHEN** the user config declares a handler and `rune install --json` runs
+- **WHEN** the user config declares a handler and `rune install --json` runs into the home folder
 - **THEN** stdout parses as one JSON document whose `hooks` lists the events written
 
 #### Scenario: Hook step fails
 
-- **WHEN** the Codex `hooks.json` is not JSON and `rune install --json` runs
+- **WHEN** the Codex `hooks.json` is not JSON and `rune install --json` runs into the home folder
 - **THEN** the install exits non-zero, and the document's `errors` says the hook tables were not written
+
+### Requirement: An Install Outside The Home Folder Leaves Its Hook Tables Alone
+
+The hook tables live in the home folder. When `rune install` writes its deck into any other folder, it MUST NOT read, lock, or change them, and it MUST report the hook step as skipped with the reason. The target is the `--target` folder, else the consumer folder, else the current folder. `rune hook install` still updates the tables from any folder.
+
+#### Scenario: Install into another folder
+
+- **WHEN** the user config declares a handler and `rune install` targets a folder other than the home folder
+- **THEN** the deck deploys, the hook report says skipped and why, and nothing in the home folder changes
 
 ### Requirement: A Proof Scene Installs No Hook Into The Live HOME
 
@@ -136,7 +145,7 @@ The proof runner MUST give each scene a marker that names the runner's process a
 
 #### Scenario: Marker outside a proof
 
-- **WHEN** a shell carries a scene marker whose runner has exited, and the owner runs `rune install`
+- **WHEN** a shell carries a scene marker whose runner has exited, and the owner runs `rune install` into the home folder
 - **THEN** the hook tables are installed as usual
 
 ### Requirement: The Manifest Remembers The Last Install
